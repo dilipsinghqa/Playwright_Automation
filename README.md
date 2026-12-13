@@ -1,101 +1,193 @@
-# EaglVu Login Automation (Playwright + TypeScript)
+# EaglVu Login Automation
 
-End-to-end tests for the login flow of **Saviant EaglVu**:
-`https://eaglvu.saviantconsulting.com/Account/SignOutCallback`
+Automated end-to-end tests for the login flow of **Saviant EaglVu** (`https://eaglvu.saviantconsulting.com`), built with [Playwright](https://playwright.dev) and TypeScript.
 
-## How login works (observed)
+The tests check that the login page loads correctly, that valid users can sign in, that invalid credentials show the right error message, and that protected pages are not reachable without logging in.
 
-1. The entry URL shows "You have successfully signed out." and a **Login** link.
-2. **Login** goes to `/Account/Login`, which redirects (302) to **Microsoft Entra ID** (`login.microsoftonline.com`).
-3. Entra step 1 asks for the email, then **Next**. Step 2 asks for the password, then **Sign in**.
-4. Entra may then show "Stay signed in?" (the tests click **No**) and may ask for MFA.
-5. Entra posts the user back to the app origin.
+---
 
-Protected routes such as `/Dashboard` redirect anonymous users to the login page.
+## Quick start
+
+**Prerequisites:** [Node.js](https://nodejs.org) 20 or later, and a Microsoft test account for EaglVu that does **not** use multi-factor authentication (MFA).
+
+```bash
+# 1. Install dependencies and the Playwright browser
+npm install
+npx playwright install chromium
+
+# 2. Create your local settings file, then edit it (see "Configuration" below)
+cp .env.example .env
+
+# 3. Run the tests
+npm test
+
+# 4. Open the HTML report
+npm run report
+```
+
+---
+
+## Configuration
+
+All settings live in a `.env` file in the project root. `.env` is git-ignored, so your credentials stay on your machine.
+
+| Variable | Required | Description |
+|---|---|---|
+| `USERNAME` | Yes, for login tests | Email address of the test account, e.g. `name@saviantconsulting.com` |
+| `PASSWORD` | Yes, for login tests | Password of the test account |
+| `BASE_URL` | No | Entry page of the app. Defaults to `https://eaglvu.saviantconsulting.com/Account/SignOutCallback` |
+| `PROTECTED_PATH` | No | A page that requires login. Defaults to `/Dashboard` |
+| `USERNAME_2`, `PASSWORD_2` | No | An optional second account for an extra login test |
+
+Things to know:
+
+- **`USERNAME` must be a full email address.** Any other value is ignored, so the tests aren't accidentally run with your computer's login name.
+- **Write the password exactly as it is.** Don't add quotes or backslashes (`\`): `.env` reads every character literally.
+- **Never put real credentials in the code** (for example in `utils/loginDataProvider.ts`). Keep them in `.env` only.
+- If `USERNAME`/`PASSWORD` are missing, tests that need a real account are **skipped** (not failed). All other tests still run.
+
+---
+
+## Running tests
+
+| Command | What it does |
+|---|---|
+| `npm test` | Runs all tests in the background (headless) |
+| `npm run test:login` | Runs only the login page UI and access tests |
+| `npm run test:headed` | Runs the login page tests in a visible browser window |
+| `npm run test:chrome` | Runs all tests in your installed Google Chrome, slowed down so you can follow along |
+| `npm run report` | Opens the HTML report of the last run |
+| `npm run typecheck` | Checks the TypeScript code for errors |
+
+To run a single test by name:
+
+```bash
+npx playwright test -g "should display the username/email field"
+```
+
+---
+
+## What is tested
+
+| Area | Scenario | Needs an account |
+|---|---|---|
+| UI | Login page opens and shows the Microsoft sign-in form | No |
+| UI | Email field is visible and editable | No |
+| UI | **Next** button is visible and enabled | No |
+| UI | Password field and **Sign in** button appear after a valid email | Yes (email only) |
+| Login | Valid credentials log in, show the home page, and open `/Dashboard` | Yes |
+| Error | Empty email shows *"Enter a valid email address…"* | No |
+| Error | Password without email can't be submitted | No |
+| Error | Malformed email shows a warning | No |
+| Error | Unknown email shows *"This username may be incorrect…"* | No |
+| Error | Valid email with empty password shows *"Please enter your password."* | Yes (email only) |
+| Error | Valid email with wrong password shows *"Your account or password is incorrect."* | Yes |
+| Access | Entry page shows a **Login** link | No |
+| Access | Opening `/Dashboard` while logged out redirects to Microsoft sign-in | No |
+
+---
+
+## How the login flow works
+
+The app uses Microsoft Entra ID (formerly Azure AD) for sign-in:
+
+1. The entry page shows a **Login** link.
+2. **Login** redirects to Microsoft's sign-in page (`login.microsoftonline.com`).
+3. The user enters their email and clicks **Next**, then enters the password and clicks **Sign in**.
+4. Microsoft may ask *"Stay signed in?"* (the tests answer **No**) or ask for MFA (the tests stop with a clear message).
+5. Microsoft sends the user back to EaglVu, now logged in.
+
+Before checking anything on a page, the tests wait for it to load fully. They confirm the server didn't return an error, wait for the browser's `load` event, and wait for the page's key element to be visible. A slow server therefore causes a short wait, not a false failure.
+
+---
 
 ## Project structure
 
 ```
-pages/LoginPage.ts    Page object: entry page and Microsoft sign-in (locators and actions)
-pages/AppPage.ts      Page object: app pages, authenticated and protected-route checks
-utils/testData.ts     Env-based config, credential helpers, expected messages
-utils/loginDataProvider.ts   Data provider: valid/invalid credential rows
-tests/login.spec.ts   Login page UI and access-control tests
-tests/loginDataDriven.spec.ts  One test per data provider row
-playwright.config.ts  Runner config: HTML report, screenshots, video, traces, en-US locale
-.env.example          Template for local credentials (copy to .env)
+pages/                       Page objects: locators and actions for each page
+  LoginPage.ts               Entry page and Microsoft sign-in steps
+  AppPage.ts                 EaglVu pages after login, protected-page checks
+tests/                       Test files
+  login.spec.ts              Login page UI and access-control tests
+  loginDataDriven.spec.ts    One test per row in the login data provider
+utils/                       Shared helpers and test data
+  testData.ts                Reads .env settings, expected error messages
+  loginDataProvider.ts       List of valid/invalid login scenarios
+  pageLoad.ts                "Wait until the page has loaded" check
+playwright.config.ts         Timeouts, retries, reports, browser settings
+.env.example                 Template for your .env file
+.github/workflows/           GitHub Actions pipeline
 ```
 
-## Setup
+---
 
-```bash
-npm install
-npx playwright install
-cp .env.example .env    # then edit .env
-```
+## Adding a login scenario
 
-`.env`:
-
-```
-BASE_URL=https://eaglvu.saviantconsulting.com/Account/SignOutCallback
-USERNAME=your_test_username      # Entra ID email of an approved test account
-PASSWORD=your_test_password
-# PROTECTED_PATH=/Dashboard      # optional
-```
-
-- `.env` is git-ignored. Never commit real credentials. On CI, supply `USERNAME` and `PASSWORD` as secrets.
-- The test account **must not require MFA**. Automated login cannot complete an MFA prompt, and the test fails with a clear message if one appears.
-- `USERNAME` is only used if it is an email address. This stops the OS `USERNAME` variable (your local login name) from being submitted by mistake. `.env` values override OS variables.
-
-## Run
-
-```bash
-npx playwright test                              # all tests (headless)
-npx playwright test tests/login.spec.ts --headed # watch it run
-npx playwright show-report                       # open the HTML report
-npm run typecheck                                # TypeScript check
-```
-
-Without credentials, the 4 tests that need a real account are **skipped**, and the rest run normally.
-
-## Data provider (valid and invalid credentials)
-
-Edit `utils/loginDataProvider.ts`. Each row of `loginTestData` becomes its own test:
+Open `utils/loginDataProvider.ts` and add a row to `loginTestData`. Each row automatically becomes its own test.
 
 ```ts
-{ title: 'valid credentials (second account)', username: fromEnv('USERNAME_2'), password: fromEnv('PASSWORD_2'), expected: 'home' },
-{ title: 'non-existent username', username: 'nobody@saviantconsulting.com', password: 'x', expected: 'error', errorMessage: messages.unknownUsername },
+// Expect a successful login (credentials come from .env)
+{
+  title: 'valid credentials (second test account)',
+  username: fromEnv('USERNAME_2'),
+  password: fromEnv('PASSWORD_2'),
+  expected: 'home',
+},
+
+// Expect an error message
+{
+  title: 'non-existent username',
+  username: 'nobody@saviantconsulting.com',
+  password: 'AnyPassword1!',
+  expected: 'error',
+  errorMessage: messages.unknownUsername,
+},
 ```
 
-- `expected: 'home'` logs in and asserts the authenticated homepage (on EaglVu, title "Saviant EaglVu", no Login link) and access to `PROTECTED_PATH`.
-- `expected: 'error'` asserts the Microsoft warning text matches `errorMessage` and that the user stays on the sign-in page.
-- Real passwords go in `.env` and are read with `fromEnv('VAR')`. If a value is missing, that row is skipped.
-- Set `countsTowardLockout: true` on wrong-password rows for real accounts. Those rows are never retried.
+- `expected: 'home'`: the test logs in and checks the home page.
+- `expected: 'error'`: the test checks that Microsoft shows the message in `errorMessage`.
+- `fromEnv('NAME')` takes the **name of a variable in `.env`**, never the actual email or password.
+- Add `countsTowardLockout: true` to any row that submits a wrong password for a real account (see below).
 
-## Scenarios
+---
 
-| Area | Test | Needs credentials |
-|---|---|---|
-| UI | Login page loads (Entra ID sign-in) | no |
-| UI | Username/email field displayed and editable | no |
-| UI | Login (Next) button visible and enabled | no |
-| UI | Password field and Sign in button shown after a valid username | yes (username only) |
-| Positive | Valid login, then authenticated, then landing page, then protected page accessible | yes |
-| Negative | Empty credentials show "Enter a valid email address…" | no |
-| Negative | Non-existent username shows "This username may be incorrect…" | no |
-| Negative | Password only is not possible (password field hidden until username accepted) | no |
-| Negative | Username only (empty password) shows "Please enter your password." | yes (username only) |
-| Negative | Wrong password shows "Your account or password is incorrect." | yes (username only) |
-| Access | Entry URL shows signed-out message and Login link | no |
-| Access | Anonymous access to `/Dashboard` redirects to Microsoft sign-in | no |
+## Protecting the test account from lockout
 
-## Account lockout safety
+Microsoft locks an account after too many failed sign-ins. To avoid this:
 
-- The wrong-password test makes **one** attempt per run and is excluded from retries.
-- The invalid-username test uses a non-existent address, so no real account is affected.
-- Only Chromium is enabled by default, so each run logs in once instead of once per browser.
+- The wrong-password test runs **once per run** and is never retried.
+- The unknown-email test uses an address that doesn't exist, so no real account is affected.
+- Only Chromium runs by default, so each run logs in once instead of once per browser.
+- If the valid-login test fails with *"Your account or password is incorrect"*, **fix the password in `.env` before running again.**
 
-## Debugging
+---
 
-- Failure artifacts (screenshot, video, `error-context.md`) are in `test-results/`.
-- A trace is recorded on the first retry: `npx playwright show-trace <path>/trace.zip`.
+## Running in CI (GitHub Actions)
+
+The workflow in `.github/workflows/playwright.yml` runs the tests on every push and pull request to `main`.
+
+Set up the test account once: in GitHub, go to **Settings → Secrets and variables → Actions** and add:
+
+| Secret | Value |
+|---|---|
+| `EAGLVU_USERNAME` | Test account email |
+| `EAGLVU_PASSWORD` | Test account password |
+
+Without these secrets, the account-dependent tests are skipped in CI. After each run, download the report from the run's **Artifacts** section.
+
+---
+
+## Troubleshooting
+
+| Problem | Likely cause and fix |
+|---|---|
+| Tests are **skipped** | `USERNAME`/`PASSWORD` are missing in `.env`, still contain `your_test_…`, or `USERNAME` isn't a full email (check the `.com`). |
+| *"Your account or password is incorrect"* | The password in `.env` is wrong. Check for extra quotes or backslashes. |
+| *"Multi-factor authentication was requested"* | The account uses MFA. Use a test account that is excluded from MFA. |
+| *"… did not finish loading"* or timeouts | The app or Microsoft is slow or unreachable. Check the site in a browser, then rerun. |
+
+For any failure, look in `test-results/`. It has a screenshot, a video, and an `error-context.md` describing the page. A trace is recorded on the first retry; open it with:
+
+```bash
+npx playwright show-trace test-results/<test-folder>/trace.zip
+```

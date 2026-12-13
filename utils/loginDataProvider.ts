@@ -47,11 +47,11 @@ export const loginTestData: LoginTestCase[] = [
     password: validAccount?.password,
     expected: 'home',
   },
-  // Example of an extra valid account (uncomment and set USERNAME_2 / PASSWORD_2 in .env):
+  // Optional second account: set USERNAME_2 / PASSWORD_2 in .env. Skipped when they are not set.
   {
     title: 'valid credentials (second test account)',
-    username: fromEnv('dilip.dhakar@saviantconsulting.com'),
-    password: fromEnv('!jbd)+s81";\"az0'),
+    username: fromEnv('USERNAME_2'),
+    password: fromEnv('PASSWORD_2'),
     expected: 'home',
   },
 
