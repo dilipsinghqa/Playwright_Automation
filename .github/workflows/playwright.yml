@@ -23,6 +23,16 @@ jobs:
           USERNAME: ${{ secrets.EAGLVU_USERNAME }}
           PASSWORD: ${{ secrets.EAGLVU_PASSWORD }}
         run: npx playwright test
+      - name: Generate Allure report
+        if: always()
+        run: npm run allure:generate
+      - name: Upload Allure report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: allure-report
+          path: allure-report/
+          retention-days: 14
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -3,6 +3,7 @@ import { LoginPage } from '../pages/LoginPage';
 import { AppPage } from '../pages/AppPage';
 import { PROTECTED_PATH } from '../utils/testData';
 import { loginTestData } from '../utils/loginDataProvider';
+import { step } from '../utils/step';
 
 const MISSING_DATA_REASON =
   'Credential not configured for this data row. Set the referenced variables in .env (see .env.example).';
@@ -22,25 +23,25 @@ test.describe('Login - data driven', () => {
         const loginPage = new LoginPage(page);
         const appPage = new AppPage(page);
 
-        await test.step('Open the login page', async () => {
+        await step(page, 'Open the login page', async () => {
           await loginPage.open();
         });
 
         if (data.expected === 'home') {
-          await test.step('Log in with valid credentials', async () => {
+          await step(page, 'Log in with valid credentials', async () => {
             await loginPage.login({ username: data.username!, password: data.password! });
           });
-          await test.step('Assert the authenticated homepage', async () => {
+          await step(page, 'Assert the authenticated homepage', async () => {
             await appPage.expectHomePage();
           });
-          await test.step(`Assert protected page ${PROTECTED_PATH} is accessible`, async () => {
+          await step(page, `Assert protected page ${PROTECTED_PATH} is accessible`, async () => {
             await appPage.expectCanAccess(PROTECTED_PATH);
           });
         } else {
-          await test.step('Submit the invalid credentials', async () => {
+          await step(page, 'Submit the invalid credentials', async () => {
             await loginPage.submitCredentials(data.username!, data.password!);
           });
-          await test.step('Assert the warning error and that the user stays on the sign-in page', async () => {
+          await step(page, 'Assert the warning error and that the user stays on the sign-in page', async () => {
             await loginPage.expectErrorMessage(data.errorMessage);
             await appPage.expectRedirectedToIdentityProvider();
           });

@@ -27,8 +27,25 @@ export default defineConfig({
   fullyParallel: false,
   workers: process.env.CI ? 1 : 2,
 
-  /* Console logs plus an HTML report (open with `npx playwright show-report`). */
-  reporter: [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]],
+  /* Console logs, the Playwright HTML report and Allure results (see README: Allure report). */
+  reporter: [
+    ['list'],
+    ['html', { open: 'never', outputFolder: 'playwright-report' }],
+    [
+      'allure-playwright',
+      {
+        resultsDir: 'allure-results',
+        detail: true,
+        suiteTitle: true,
+        environmentInfo: {
+          Application: process.env.BASE_URL || 'https://eaglvu.saviantconsulting.com',
+          Browser: process.env.BROWSER_CHANNEL || 'chromium',
+          Node: process.version,
+          OS: process.platform,
+        },
+      },
+    ],
+  ],
 
   outputDir: 'test-results',
 

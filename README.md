@@ -57,12 +57,53 @@ Things to know:
 | `npm run test:headed` | Runs the login page tests in a visible browser window |
 | `npm run test:chrome` | Runs all tests in your installed Google Chrome, slowed down so you can follow along |
 | `npm run report` | Opens the HTML report of the last run |
+| `npm run test:allure` | Runs all tests, then builds and opens the Allure report |
+| `npm run allure:generate` | Builds the Allure report from the last run |
+| `npm run allure:open` | Opens the Allure report in your browser |
 | `npm run typecheck` | Checks the TypeScript code for errors |
 
 To run a single test by name:
 
 ```bash
 npx playwright test -g "should display the username/email field"
+```
+
+---
+
+## Allure report
+
+Every run also writes [Allure](https://allurereport.org) results to `allure-results/`. The Allure report shows each test broken into its steps, **with a screenshot taken at the end of every step**, passed or failed:
+
+- `PASSED - <step name>`: how the page looked when the step succeeded
+- `FAILED - <step name>`: how the page looked at the moment the step failed
+
+Failed tests also include Playwright's video and error context.
+
+```bash
+npm run test:allure        # clean old results, run the tests, build and open the report
+```
+
+Or step by step:
+
+```bash
+npm run allure:clean       # remove results from earlier runs
+npx playwright test        # run the tests (writes allure-results/)
+npm run allure:generate    # build the report into allure-report/
+npm run allure:open        # open it in your browser
+```
+
+Allure 3 runs on Node.js, so Java isn't needed.
+
+### Adding steps with screenshots to a test
+
+Use the `step` helper from `utils/step.ts` in place of `test.step`:
+
+```ts
+import { step } from '../utils/step';
+
+await step(page, 'Submit a valid username', async () => {
+  await loginPage.submitUsernameAndWaitForPassword(username);
+});
 ```
 
 ---
@@ -114,6 +155,7 @@ utils/                       Shared helpers and test data
   testData.ts                Reads .env settings, expected error messages
   loginDataProvider.ts       List of valid/invalid login scenarios
   pageLoad.ts                "Wait until the page has loaded" check
+  step.ts                    Test step helper that attaches a screenshot to every step
 playwright.config.ts         Timeouts, retries, reports, browser settings
 .env.example                 Template for your .env file
 .github/workflows/           GitHub Actions pipeline
@@ -173,7 +215,7 @@ Set up the test account once: in GitHub, go to **Settings → Secrets and variab
 | `EAGLVU_USERNAME` | Test account email |
 | `EAGLVU_PASSWORD` | Test account password |
 
-Without these secrets, the account-dependent tests are skipped in CI. After each run, download the report from the run's **Artifacts** section.
+Without these secrets, the account-dependent tests are skipped in CI. After each run, download the reports from the run's **Artifacts** section: `allure-report` (Allure) and `playwright-report` (Playwright HTML). To view the downloaded Allure report, unzip it and run `npx allure open <folder>`.
 
 ---
 
